@@ -499,6 +499,11 @@ function BoardCard({ board, index, dragHandleProps }: { board: any; index: numbe
                 {board.title}
               </Link>
             )}
+            {board.description && (
+              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground/80">
+                {board.description}
+              </p>
+            )}
             <div className="mt-1.5 flex items-center gap-2">
               <span className="text-xs text-muted-foreground">
                 {itemCount} {itemCount === 1 ? "item" : "items"}
