@@ -61,11 +61,15 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
 
+type SortBy = "recent" | "title" | "items";
+
 function Dashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { auth } = Route.useRouteContext();
   const { session } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<SortBy>("recent");
 
   const { data: boards, isLoading } = useQuery({
     queryKey: ["boards"],
@@ -96,6 +100,28 @@ function Dashboard() {
     enabled: !!session,
   });
 
+  const filteredBoards = useMemo(() => {
+    let result = boards ?? [];
+    const query = searchQuery.trim().toLowerCase();
+    if (query) {
+      result = result.filter(
+        (b) =>
+          b.title.toLowerCase().includes(query) ||
+          (b.description && b.description.toLowerCase().includes(query))
+      );
+    }
+    return [...result].sort((a, b) => {
+      if (sortBy === "title") return a.title.localeCompare(b.title);
+      if (sortBy === "items") {
+        const countA = a.board_items?.[0]?.count ?? 0;
+        const countB = b.board_items?.[0]?.count ?? 0;
+        return countB - countA;
+      }
+      // recent
+      return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    });
+  }, [boards, searchQuery, sortBy]);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   );
@@ -115,18 +141,18 @@ function Dashboard() {
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event;
-      if (!over || active.id === over.id || !boards) return;
+      if (!over || active.id === over.id || !filteredBoards.length) return;
 
-      const oldIndex = boards.findIndex((b) => b.id === active.id);
-      const newIndex = boards.findIndex((b) => b.id === over.id);
+      const oldIndex = filteredBoards.findIndex((b) => b.id === active.id);
+      const newIndex = filteredBoards.findIndex((b) => b.id === over.id);
       if (oldIndex === -1 || newIndex === -1) return;
 
-      const reordered = arrayMove(boards, oldIndex, newIndex);
+      const reordered = arrayMove(filteredBoards, oldIndex, newIndex);
       // Optimistic update
       queryClient.setQueryData(["boards"], reordered);
       reorderBoards.mutate(reordered.map((b) => b.id));
     },
-    [boards, queryClient, reorderBoards]
+    [filteredBoards, queryClient, reorderBoards]
   );
 
   const createBoard = useMutation({
@@ -149,6 +175,9 @@ function Dashboard() {
     await supabase.auth.signOut();
     navigate({ to: "/" });
   };
+
+  const totalBoards = boards?.length ?? 0;
+  const hasFilters = searchQuery.trim().length > 0 || sortBy !== "recent";
 
   return (
     <div
