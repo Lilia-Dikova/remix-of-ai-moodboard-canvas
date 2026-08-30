@@ -222,15 +222,57 @@ function Dashboard() {
         ) : !boards?.length ? (
           <EmptyState onCreate={() => createBoard.mutate()} isPending={createBoard.isPending} />
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={boards.map((b) => b.id)} strategy={rectSortingStrategy}>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {boards.map((board, index) => (
-                  <SortableBoardCard key={board.id} board={board} index={index} />
-                ))}
+          <>
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full max-w-sm">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Search boards..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-9 rounded-md border-border bg-card/80 pl-9 pr-4 shadow-sm backdrop-blur-sm"
+                />
               </div>
-            </SortableContext>
-          </DndContext>
+              <div className="flex items-center gap-3">
+                <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
+                  <SelectTrigger className="h-9 w-[160px] border-border bg-card/80 shadow-sm backdrop-blur-sm">
+                    <ArrowUpDown className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+                    <SelectValue placeholder="Sort by" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="recent">Recently updated</SelectItem>
+                    <SelectItem value="title">Title A-Z</SelectItem>
+                    <SelectItem value="items">Most items</SelectItem>
+                  </SelectContent>
+                </Select>
+                <span className="hidden text-sm text-muted-foreground sm:inline">
+                  {filteredBoards.length} / {totalBoards}
+                </span>
+              </div>
+            </div>
+
+            {!filteredBoards.length ? (
+              <NoResultsState
+                query={searchQuery}
+                hasFilters={hasFilters}
+                onClear={() => {
+                  setSearchQuery("");
+                  setSortBy("recent");
+                }}
+              />
+            ) : (
+              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                <SortableContext items={filteredBoards.map((b) => b.id)} strategy={rectSortingStrategy}>
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredBoards.map((board, index) => (
+                      <SortableBoardCard key={board.id} board={board} index={index} />
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            )}
+          </>
         )}
       </main>
     </div>
