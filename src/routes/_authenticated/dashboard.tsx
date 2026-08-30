@@ -3,11 +3,24 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { batchSignUrls } from "@/utils/sign-urls.functions";
 import { useAuth } from "@/hooks/use-auth";
-import { Plus, LayoutGrid, LogOut, Sun, Moon, Pencil, ImagePlus, GripVertical, Trash2 } from "lucide-react";
+import {
+  Plus,
+  LayoutGrid,
+  LogOut,
+  Sun,
+  Moon,
+  Pencil,
+  ImagePlus,
+  GripVertical,
+  Trash2,
+  Search,
+  ArrowUpDown,
+  FolderOpen,
+} from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -35,16 +48,28 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
+
+type SortBy = "recent" | "title" | "items";
 
 function Dashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { auth } = Route.useRouteContext();
   const { session } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<SortBy>("recent");
 
   const { data: boards, isLoading } = useQuery({
     queryKey: ["boards"],
@@ -75,6 +100,28 @@ function Dashboard() {
     enabled: !!session,
   });
 
+  const filteredBoards = useMemo(() => {
+    let result = boards ?? [];
+    const query = searchQuery.trim().toLowerCase();
+    if (query) {
+      result = result.filter(
+        (b) =>
+          b.title.toLowerCase().includes(query) ||
+          (b.description && b.description.toLowerCase().includes(query))
+      );
+    }
+    return [...result].sort((a, b) => {
+      if (sortBy === "title") return a.title.localeCompare(b.title);
+      if (sortBy === "items") {
+        const countA = a.board_items?.[0]?.count ?? 0;
+        const countB = b.board_items?.[0]?.count ?? 0;
+        return countB - countA;
+      }
+      // recent
+      return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    });
+  }, [boards, searchQuery, sortBy]);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   );
@@ -94,18 +141,18 @@ function Dashboard() {
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event;
-      if (!over || active.id === over.id || !boards) return;
+      if (!over || active.id === over.id || !filteredBoards.length) return;
 
-      const oldIndex = boards.findIndex((b) => b.id === active.id);
-      const newIndex = boards.findIndex((b) => b.id === over.id);
+      const oldIndex = filteredBoards.findIndex((b) => b.id === active.id);
+      const newIndex = filteredBoards.findIndex((b) => b.id === over.id);
       if (oldIndex === -1 || newIndex === -1) return;
 
-      const reordered = arrayMove(boards, oldIndex, newIndex);
+      const reordered = arrayMove(filteredBoards, oldIndex, newIndex);
       // Optimistic update
       queryClient.setQueryData(["boards"], reordered);
       reorderBoards.mutate(reordered.map((b) => b.id));
     },
-    [boards, queryClient, reorderBoards]
+    [filteredBoards, queryClient, reorderBoards]
   );
 
   const createBoard = useMutation({
@@ -128,6 +175,9 @@ function Dashboard() {
     await supabase.auth.signOut();
     navigate({ to: "/" });
   };
+
+  const totalBoards = boards?.length ?? 0;
+  const hasFilters = searchQuery.trim().length > 0 || sortBy !== "recent";
 
   return (
     <div
@@ -172,15 +222,57 @@ function Dashboard() {
         ) : !boards?.length ? (
           <EmptyState onCreate={() => createBoard.mutate()} isPending={createBoard.isPending} />
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={boards.map((b) => b.id)} strategy={rectSortingStrategy}>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {boards.map((board, index) => (
-                  <SortableBoardCard key={board.id} board={board} index={index} />
-                ))}
+          <>
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full max-w-sm">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Search boards..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-9 rounded-md border-border bg-card/80 pl-9 pr-4 shadow-sm backdrop-blur-sm"
+                />
               </div>
-            </SortableContext>
-          </DndContext>
+              <div className="flex items-center gap-3">
+                <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
+                  <SelectTrigger className="h-9 w-[160px] border-border bg-card/80 shadow-sm backdrop-blur-sm">
+                    <ArrowUpDown className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+                    <SelectValue placeholder="Sort by" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="recent">Recently updated</SelectItem>
+                    <SelectItem value="title">Title A-Z</SelectItem>
+                    <SelectItem value="items">Most items</SelectItem>
+                  </SelectContent>
+                </Select>
+                <span className="hidden text-sm text-muted-foreground sm:inline">
+                  {filteredBoards.length} / {totalBoards}
+                </span>
+              </div>
+            </div>
+
+            {!filteredBoards.length ? (
+              <NoResultsState
+                query={searchQuery}
+                hasFilters={hasFilters}
+                onClear={() => {
+                  setSearchQuery("");
+                  setSortBy("recent");
+                }}
+              />
+            ) : (
+              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                <SortableContext items={filteredBoards.map((b) => b.id)} strategy={rectSortingStrategy}>
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredBoards.map((board, index) => (
+                      <SortableBoardCard key={board.id} board={board} index={index} />
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            )}
+          </>
         )}
       </main>
     </div>
@@ -198,18 +290,57 @@ function EmptyState({ onCreate, isPending }: { onCreate: () => void; isPending: 
       <div className="mb-6 rounded-full bg-muted p-5">
         <LayoutGrid className="h-6 w-6 text-muted-foreground" />
       </div>
-      <p className="mb-3 text-lg font-medium tracking-tight text-foreground">No boards yet</p>
-      <p className="mb-8 text-sm text-muted-foreground/70">
-        Create your first mood board to start collecting inspiration.
+      <p className="mb-2 text-lg font-medium tracking-tight text-foreground">No boards yet</p>
+      <p className="mb-8 max-w-xs text-sm text-muted-foreground/70">
+        Create your first mood board to start collecting inspiration, images, and ideas in one place.
       </p>
       <button
         onClick={onCreate}
         disabled={isPending}
-        className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted disabled:opacity-50"
+        className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
       >
         <Plus className="h-4 w-4" />
         Create first board
       </button>
+    </motion.div>
+  );
+}
+
+function NoResultsState({
+  query,
+  hasFilters,
+  onClear,
+}: {
+  query: string;
+  hasFilters: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] }}
+      className="flex flex-col items-center justify-center py-24 text-center"
+    >
+      <div className="mb-5 rounded-full bg-muted p-5">
+        <FolderOpen className="h-6 w-6 text-muted-foreground" />
+      </div>
+      <p className="mb-2 text-base font-medium tracking-tight text-foreground">
+        {query.trim() ? `No boards match "${query.trim()}"` : "No boards found"}
+      </p>
+      <p className="mb-6 max-w-xs text-sm text-muted-foreground/70">
+        {hasFilters
+          ? "Try adjusting your search or sort options to find what you're looking for."
+          : "Your boards will appear here once you create one."}
+      </p>
+      {hasFilters && (
+        <button
+          onClick={onClear}
+          className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted"
+        >
+          Clear filters
+        </button>
+      )}
     </motion.div>
   );
 }
@@ -367,6 +498,11 @@ function BoardCard({ board, index, dragHandleProps }: { board: any; index: numbe
               >
                 {board.title}
               </Link>
+            )}
+            {board.description && (
+              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground/80">
+                {board.description}
+              </p>
             )}
             <div className="mt-1.5 flex items-center gap-2">
               <span className="text-xs text-muted-foreground">
