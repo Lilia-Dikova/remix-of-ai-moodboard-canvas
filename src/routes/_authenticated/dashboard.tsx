@@ -3,11 +3,24 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { batchSignUrls } from "@/utils/sign-urls.functions";
 import { useAuth } from "@/hooks/use-auth";
-import { Plus, LayoutGrid, LogOut, Sun, Moon, Pencil, ImagePlus, GripVertical, Trash2 } from "lucide-react";
+import {
+  Plus,
+  LayoutGrid,
+  LogOut,
+  Sun,
+  Moon,
+  Pencil,
+  ImagePlus,
+  GripVertical,
+  Trash2,
+  Search,
+  ArrowUpDown,
+  FolderOpen,
+} from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -35,6 +48,14 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
