@@ -290,18 +290,57 @@ function EmptyState({ onCreate, isPending }: { onCreate: () => void; isPending: 
       <div className="mb-6 rounded-full bg-muted p-5">
         <LayoutGrid className="h-6 w-6 text-muted-foreground" />
       </div>
-      <p className="mb-3 text-lg font-medium tracking-tight text-foreground">No boards yet</p>
-      <p className="mb-8 text-sm text-muted-foreground/70">
-        Create your first mood board to start collecting inspiration.
+      <p className="mb-2 text-lg font-medium tracking-tight text-foreground">No boards yet</p>
+      <p className="mb-8 max-w-xs text-sm text-muted-foreground/70">
+        Create your first mood board to start collecting inspiration, images, and ideas in one place.
       </p>
       <button
         onClick={onCreate}
         disabled={isPending}
-        className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted disabled:opacity-50"
+        className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
       >
         <Plus className="h-4 w-4" />
         Create first board
       </button>
+    </motion.div>
+  );
+}
+
+function NoResultsState({
+  query,
+  hasFilters,
+  onClear,
+}: {
+  query: string;
+  hasFilters: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] }}
+      className="flex flex-col items-center justify-center py-24 text-center"
+    >
+      <div className="mb-5 rounded-full bg-muted p-5">
+        <FolderOpen className="h-6 w-6 text-muted-foreground" />
+      </div>
+      <p className="mb-2 text-base font-medium tracking-tight text-foreground">
+        {query.trim() ? `No boards match "${query.trim()}"` : "No boards found"}
+      </p>
+      <p className="mb-6 max-w-xs text-sm text-muted-foreground/70">
+        {hasFilters
+          ? "Try adjusting your search or sort options to find what you're looking for."
+          : "Your boards will appear here once you create one."}
+      </p>
+      {hasFilters && (
+        <button
+          onClick={onClear}
+          className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted"
+        >
+          Clear filters
+        </button>
+      )}
     </motion.div>
   );
 }
